@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DigitalFacture Pro — SELF ALIMENTATION</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;700&family=Space+Grotesk:wght@400;600;700;800;900&display=swap');
+
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+
+        body { font-family: 'Space Grotesk', sans-serif; }
+
+        /* Badge démo flottant */
+        #demoBadge {
+            position: fixed; top: 10px; right: 10px; z-index: 9999;
+            background: #f59e0b; color: #000; font-family: 'IBM Plex Mono', monospace;
+            font-size: 9px; font-weight: 700; padding: 3px 8px;
+            border-radius: 4px; letter-spacing: 1px; pointer-events: none;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            #facture-ticket {
+                border: none !important; width: 80mm; margin: 0;
+                padding: 5mm; box-shadow: none;
+            }
+            #facture-ticket input { border: none; background: transparent; }
+        }
+
+        input[type="number"] { -moz-appearance: textfield; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #1e293b; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+
+        .filtre-btn { transition: background 0.15s; }
+        .slide-up { animation: slideUp 0.3s ease; }
+        @keyframes slideUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+<div id="demoBadge">⚡ SELF ALIMENTATION</div>
+
+<!-- ══════════════════════════════════════════════
+     LOADING SCREEN
+══════════════════════════════════════════════ -->
+<div id="loadingScreen" class="fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center">
+    <div class="text-center slide-up">
+        <div class="text-6xl mb-4">⚡</div>
+        <h1 class="text-3xl font-black text-white mb-1 tracking-tight">
+            Digital<span class="text-amber-400">Facture</span> <span class="text-sky-400">Pro</span>
+        </h1>
+        <p class="text-amber-400 text-xs font-bold tracking-widest uppercase mb-4">Mode démo local</p>
+        <div class="flex gap-1 justify-center">
+            <div class="w-2 h-2 rounded-full bg-amber-400 animate-bounce" style="animation-delay:0ms"></div>
+            <div class="w-2 h-2 rounded-full bg-amber-400 animate-bounce" style="animation-delay:150ms"></div>
+            <div class="w-2 h-2 rounded-full bg-amber-400 animate-bounce" style="animation-delay:300ms"></div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════
+     APPLICATION
+══════════════════════════════════════════════ -->
+<div id="appContainer" class="hidden min-h-screen bg-gray-100">
+
+    <!-- HEADER -->
+    <div class="bg-slate-900 text-white p-3 sticky top-0 z-30 shadow-xl">
+        <div class="flex justify-between items-center max-w-sm md:max-w-2xl lg:max-w-4xl mx-auto">
+            <div onclick="accesDeveloppeur()" class="cursor-pointer select-none">
+                <h1 class="text-sm font-black uppercase tracking-tighter leading-none">ALIMENTATION SELF </h1>
+                <p class="text-[8px] text-amber-400 font-bold mt-0.5">COMMERCE GÉNÉRAL — ZINIARÉ</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="bg-green-700 text-white px-2 py-0.5 rounded-full text-[8px] font-bold">⚡ Démo</span>
+                <button onclick="ouvrirPanelProprietaire()"
+                        class="bg-amber-700 hover:bg-amber-600 text-white text-[10px] md:text-xs px-2 py-1 rounded-full font-black transition-colors" title="Propriétaire">👑</button>
+                <button onclick="deconnexion()"
+                        class="bg-red-700 hover:bg-red-600 text-white text-[10px] md:text-xs px-2 py-1 rounded-full font-black transition-colors" title="Déconnexion">⏏</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PIN -->
+    <div id="loginCaisseModal" class="fixed inset-0 bg-black/90 z-20 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl slide-up">
+            <div class="text-center mb-4">
+                <div class="text-4xl mb-2">🔐</div>
+                <h3 class="font-black text-xl">CONNEXION CAISSE</h3>
+                <p class="text-xs text-gray-500 mt-1">ALIMENTATION SELF</p>
+            </div>
+            <!-- Hint démo -->
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-center">
+                <p class="text-[10px] md:text-xs text-amber-700 font-bold uppercase tracking-wide">Codes démo disponibles</p>
+                <div class="flex justify-center gap-4 mt-2">
+                    <div><p class="text-lg font-black text-amber-600 font-mono">1234</p><p class="text-[9px] text-gray-500">Caissier</p></div>
+                    <div><p class="text-lg font-black text-amber-600 font-mono">5678</p><p class="text-[9px] text-gray-500">Gérant</p></div>
+                    <div><p class="text-lg font-black text-amber-600 font-mono">9999</p><p class="text-[9px] text-gray-500">Proprio</p></div>
+                </div>
+            </div>
+            <input type="password" id="pinInput" maxlength="6" autocomplete="off" inputmode="numeric"
+                   class="w-full border-4 border-amber-500 text-3xl text-center p-3 rounded-xl mb-4 tracking-[0.5em] outline-none font-mono"
+                   placeholder="••••">
+            <button onclick="connexionCaissier()"
+                    class="w-full bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black py-3 rounded-xl text-lg transition-all">
+                VALIDER
+            </button>
+        </div>
+    </div>
+
+    <!-- PANEL PROPRIÉTAIRE -->
+    <div id="ownerPanel" class="hidden fixed inset-0 bg-slate-950 z-40 overflow-y-auto">
+        <div class="max-w-xl mx-auto p-4">
+            <div class="flex justify-between items-center mb-5 sticky top-0 bg-slate-950 py-2 z-10">
+                <div>
+                    <h2 class="text-white font-black text-lg">⚙️ Gestion Établissement</h2>
+                    <p class="text-amber-400 text-[10px] md:text-xs font-mono">MODE DÉMO — données localStorage</p>
+                </div>
+                <button onclick="document.getElementById('ownerPanel').classList.add('hidden')"
+                        class="bg-red-700 text-white px-3 py-1 rounded-full text-xs font-black">✕ Fermer</button>
+            </div>
+
+            <!-- Stats -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <div class="bg-slate-900 p-3 rounded-xl text-center">
+                    <p class="text-[8px] text-slate-400 uppercase font-bold">Aujourd'hui</p>
+                    <p id="valJour" class="text-green-400 font-black text-sm mt-1">0 F</p>
+                </div>
+                <div class="bg-slate-900 p-3 rounded-xl text-center">
+                    <p class="text-[8px] text-slate-400 uppercase font-bold">Ce mois</p>
+                    <p id="valMois" class="text-sky-400 font-black text-sm mt-1">0 F</p>
+                </div>
+                <div class="bg-slate-900 p-3 rounded-xl text-center">
+                    <p class="text-[8px] text-slate-400 uppercase font-bold">Cette année</p>
+                    <p id="valAn" class="text-amber-400 font-black text-sm mt-1">0 F</p>
+                </div>
+            </div>
+
+            <!-- Abonnement démo -->
+            <div class="bg-slate-900 p-4 rounded-xl mb-4 border border-amber-800/40">
+                <h3 class="text-white font-black text-sm mb-3">🔑 ABONNEMENT <span class="text-amber-400 text-[10px] md:text-xs font-mono ml-2">DÉMO</span></h3>
+                <div class="text-xs space-y-2">
+                    <div class="flex justify-between"><span class="text-slate-400">Statut :</span><span class="text-green-400 font-bold">✅ Actif (démo)</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Plan :</span><span class="text-white">Trimestriel</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Expire le :</span><span class="text-white">31/12/2025</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Jours restants :</span><span class="text-white font-bold">90 jour(s)</span></div>
+                </div>
+            </div>
+
+            <!-- Infos -->
+            <div class="bg-slate-900 p-4 rounded-xl mb-4">
+                <h3 class="text-white font-black text-sm mb-3">🏢 ÉTABLISSEMENT</h3>
+                <div class="text-xs text-white space-y-1.5">
+                    <div class="flex justify-between"><span class="text-slate-400">Nom :</span><span class="font-bold">ALIMENTATION SELF</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Activité :</span><span>Commerce général</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Téléphone :</span><span>+226 70 12 34 56</span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Ville :</span><span>OUAGADOUGOU</span></div>
+                </div>
+            </div>
+
+            <!-- Caissiers -->
+            <div class="bg-slate-900 p-4 rounded-xl mb-4">
+                <h3 class="text-white font-black text-sm mb-3">👥 CAISSIERS</h3>
+                <div class="space-y-2">
+                    <div class="bg-slate-800 p-2 rounded-lg flex justify-between items-center">
+                        <div><span class="font-bold text-white text-sm">JEAN</span><span class="text-slate-500 text-[10px] md:text-xs ml-2">caissier</span></div>
+                        <div class="flex items-center gap-2"><span class="font-mono text-slate-400 text-[10px] md:text-xs">PIN: ••••</span><span class="text-[8px] px-2 py-0.5 rounded-full bg-green-900 text-green-300">Actif</span></div>
+                    </div>
+                    <div class="bg-slate-800 p-2 rounded-lg flex justify-between items-center">
+                        <div><span class="font-bold text-white text-sm">MARIE</span><span class="text-slate-500 text-[10px] md:text-xs ml-2">gérant</span></div>
+                        <div class="flex items-center gap-2"><span class="font-mono text-slate-400 text-[10px] md:text-xs">PIN: ••••</span><span class="text-[8px] px-2 py-0.5 rounded-full bg-green-900 text-green-300">Actif</span></div>
+                    </div>
+                    <div class="bg-slate-800 p-2 rounded-lg flex justify-between items-center">
+                        <div><span class="font-bold text-white text-sm">AMINATA</span><span class="text-slate-500 text-[10px] md:text-xs ml-2">propriétaire</span></div>
+                        <div class="flex items-center gap-2"><span class="font-mono text-slate-400 text-[10px] md:text-xs">PIN: ••••</span><span class="text-[8px] px-2 py-0.5 rounded-full bg-amber-900 text-amber-300">Proprio</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Historique -->
+            <div class="bg-slate-900 p-4 rounded-xl mb-4">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-white font-black text-sm">📋 HISTORIQUE</h3>
+                    <button onclick="exporterCSV()" class="bg-green-800 hover:bg-green-700 text-white text-[10px] md:text-xs px-3 py-1 rounded-full font-black transition-colors">⬇ CSV</button>
+                </div>
+                <div class="flex gap-2 mb-3">
+                    <button onclick="filtrerHistorique('jour')" id="filtreJour" class="filtre-btn bg-amber-700 text-white text-[10px] md:text-xs px-3 py-1 rounded-full font-bold">Aujourd'hui</button>
+                    <button onclick="filtrerHistorique('mois')" id="filtreMois" class="filtre-btn bg-slate-700 text-white text-[10px] md:text-xs px-3 py-1 rounded-full font-bold">Ce mois</button>
+                    <button onclick="filtrerHistorique('tout')" id="filtreTout" class="filtre-btn bg-slate-700 text-white text-[10px] md:text-xs px-3 py-1 rounded-full font-bold">Tout</button>
+                </div>
+                <div id="historiqueVentes" class="space-y-2 max-h-72 overflow-y-auto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ZONE CAISSE -->
+    <div id="caisseContent" class="pointer-events-none opacity-20 transition-opacity duration-500 p-3 md:p-6 lg:p-8">
+        <div id="facture-ticket" class="max-w-sm md:max-w-2xl lg:max-w-4xl mx-auto bg-white p-3 border-2 border-black shadow-lg">
+
+            <!-- En-tête -->
+            <div class="flex justify-between items-start border-b-2 border-black pb-2 text-[10px] md:text-xs">
+                <div>
+                    <h1 class="text-base font-black uppercase tracking-tighter leading-none">ALIMENTATION SELF</h1>
+                    <p class="font-bold mt-0.5">COMMERCE GÉNÉRAL</p>
+                    <p class="font-bold">+226 64 20 80 14</p>
+                    <p>Péage  ZINIARÉ</p>
+                    <p class="font-bold">ZINIARÉ</p>
+                </div>
+                <div class="border-2 border-black text-center w-24 shrink-0">
+                    <div class="grid grid-cols-3 border-b-2 border-black text-[8px] font-bold bg-gray-100">
+                        <span>J</span><span>M</span><span>A</span>
+                    </div>
+                    <div id="date-display" class="grid grid-cols-3 p-1 font-bold text-[10px] md:text-xs"></div>
+                </div>
+            </div>
+
+            <!-- Numéro & caissier -->
+            <div class="flex justify-between items-center my-2 text-[10px] md:text-xs">
+                <span class="font-bold">Caissier : <span id="nomCaissier">---</span></span>
+                <span class="text-sm font-black italic">N° <span id="factureNumero">FAC-000001</span></span>
+            </div>
+
+            <!-- Tableau -->
+            <table class="w-full border-collapse border-2 border-black text-[11px] md:text-sm">
+                <thead>
+                    <tr class="bg-gray-100 border-b-2 border-black font-black text-[8px] uppercase">
+                        <th class="border-r-2 border-black p-1 text-left">Article</th>
+                        <th class="border-r-2 border-black p-1 w-8 text-center">Qté</th>
+                        <th class="border-r-2 border-black p-1 w-14 text-center">P.U</th>
+                        <th class="p-1 text-right w-16">Total</th>
+                        <th class="no-print w-5"></th>
+                    </tr>
+                </thead>
+                <tbody id="lignes-facture">
+                    <tr class="border-b border-gray-200">
+                        <td class="border-r-2 border-black p-0"><input type="text" class="w-full p-1 uppercase font-bold text-[11px] md:text-sm outline-none" placeholder="Article"></td>
+                        <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center qte font-bold text-[11px] md:text-sm p-1 outline-none" value="1" min="1" oninput="calculer()"></td>
+                        <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center pu font-bold text-[11px] md:text-sm p-1 outline-none" placeholder="0" min="0" oninput="calculer()"></td>
+                        <td class="text-right p-1 font-black total-ligne">0</td>
+                        <td class="no-print p-0 w-5"></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <button onclick="addRow()" class="no-print w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold py-2 mt-2 rounded-lg border border-dashed border-gray-400 transition-colors">
+                + Ajouter une ligne
+            </button>
+
+            <!-- TVA -->
+            <div id="tvaSection" class="hidden mt-2 pt-2 border-t border-gray-200 text-[10px] md:text-xs">
+                <div class="flex justify-between text-gray-600">
+                    <span>TVA (<span id="tvaTaux">18</span>%)</span>
+                    <span id="tvaMontant">0</span>
+                </div>
+            </div>
+
+            <!-- Total -->
+            <div class="mt-3 border-t-2 border-black pt-2">
+                <div class="flex justify-between font-black text-base bg-gray-100 p-2 rounded">
+                    <span>TOTAL NET À PAYER</span>
+                    <span><span id="grandTotal">0</span> F</span>
+                </div>
+                <div id="lettres" class="text-[9px] mt-2 italic uppercase text-gray-600 border-b border-dotted border-gray-400 pb-2">
+                    Arrêté la présente facture à la somme de...
+                </div>
+            </div>
+
+            <!-- Mentions -->
+            <div class="text-[7px] text-center mt-3 text-gray-500 space-y-0.5">
+                <div>Merci de votre visite</div>
+                <div>Aucun retour ou échange sans facture</div>
+                <div>DigitalFacture Pro — digitalfacture.bf</div>
+            </div>
+
+            <!-- Signatures -->
+            <div class="flex justify-between mt-6 text-[9px] font-bold italic uppercase text-gray-600">
+                <span>Le Caissier</span><span>Le Client</span>
+            </div>
+        </div>
+
+        <!-- Boutons -->
+        <div class="grid grid-cols-2 gap-2 w-full max-w-sm md:max-w-2xl lg:max-w-4xl mx-auto mt-4">
+            <button onclick="validerVente()"
+                    class="no-print bg-green-600 hover:bg-green-700 active:scale-95 text-white py-4 rounded-xl font-black shadow-xl flex flex-col items-center justify-center gap-1 transition-all">
+                <span class="text-2xl">✅</span><span class="text-xs">VALIDER</span>
+            </button>
+            <button onclick="validerEtPDF()"
+                    class="no-print bg-purple-600 hover:bg-purple-700 active:scale-95 text-white py-4 rounded-xl font-black shadow-xl flex flex-col items-center justify-center gap-1 transition-all">
+                <span class="text-2xl">📥</span><span class="text-xs">PDF</span>
+            </button>
+        </div>
+        <div class="w-full max-w-sm md:max-w-2xl lg:max-w-4xl mx-auto mt-2">
+            <button onclick="partagerWhatsApp()"
+                    class="no-print w-full bg-[#25D366] hover:bg-[#128C7E] active:scale-95 text-white py-3 rounded-xl font-black shadow-xl flex items-center justify-center gap-2 transition-all">
+                <span class="text-xl">📱</span><span class="text-sm">PARTAGER VIA WHATSAPP</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SCRIPTS — tout inline, aucune dépendance externe JS
+══════════════════════════════════════════════════════════ -->
+<script>
+// ═══════════════════════════════════════════════
+// DONNÉES DÉMO (remplace Supabase)
+// ═══════════════════════════════════════════════
+const DEMO = {
+    merchant: {
+        id:            "demo-001",
+        nom_commerce:  "ALIMENTATION SELF",
+        ville:         "ZINIARÉ",
+        plan_type:     "trimestriel",
+        statut_abo:    "actif",
+        licence_expiry: new Date(Date.now() + 90 * 86400000).toISOString()
+    },
+    caissiers: [
+        { id: "c1", pin: "1234", nom: "FARIDAH KOANDA",    role: "caissier" },
+        { id: "c2", pin: "5678", nom: "MARIE",   role: "gerant"   },
+        { id: "c3", pin: "8888", nom: "NASSA", role: "proprietaire" }
+    ]
+};
+
+// ═══════════════════════════════════════════════
+// ÉTAT APPLICATION
+// ═══════════════════════════════════════════════
+let caissierActif       = null;
+let numeroFactureActuel = "";
+let compteurFacture     = 1;
+let appareilsBluetooth  = [];
+let devClicks           = 0;
+let devTimer            = null;
+
+// ═══════════════════════════════════════════════
+// DÉMARRAGE
+// ═══════════════════════════════════════════════
+window.addEventListener("load", () => {
+    setTimeout(() => {
+        document.getElementById("loadingScreen").classList.add("hidden");
+        document.getElementById("appContainer").classList.remove("hidden");
+        mettreAJourDate();
+        setInterval(mettreAJourDate, 60000);
+        initFacture();
+        document.getElementById("loginCaisseModal").classList.remove("hidden");
+
+        const pinInput = document.getElementById("pinInput");
+        if (pinInput) {
+            pinInput.addEventListener("keydown", e => { if (e.key === "Enter") connexionCaissier(); });
+        }
+
+        // Charger ventes de test si localStorage vide
+        const ventes = JSON.parse(localStorage.getItem("df_demo_ventes") || "[]");
+        if (ventes.length === 0) genererVentesDemo();
+
+    }, 1200);
+});
+
+// ═══════════════════════════════════════════════
+// CONNEXION PAR PIN (local — démo)
+// ═══════════════════════════════════════════════
+function connexionCaissier() {
+    const pin = (document.getElementById("pinInput")?.value || "").trim();
+    if (pin.length < 4) { afficherToast("PIN : minimum 4 chiffres", "error"); return; }
+
+    const caissier = DEMO.caissiers.find(c => c.pin === pin);
+    if (!caissier) {
+        document.getElementById("pinInput").value = "";
+        afficherToast("Code PIN incorrect", "error");
+        return;
+    }
+
+    caissierActif = caissier;
+    document.getElementById("nomCaissier").innerText = caissier.nom;
+    document.getElementById("loginCaisseModal").classList.add("hidden");
+    document.getElementById("caisseContent").classList.remove("pointer-events-none", "opacity-20");
+    afficherToast(`Bienvenue, ${caissier.nom} ! 👋`, "success");
+    initFacture();
+}
+
+// ═══════════════════════════════════════════════
+// FACTURE
+// ═══════════════════════════════════════════════
+function initFacture() {
+    resetCompteurFacture();
+    numeroFactureActuel = genererNumero();
+    document.getElementById("factureNumero").innerText = numeroFactureActuel;
+}
+
+function genererNumero() {
+    return "FAC-" + String(compteurFacture++).padStart(6, "0");
+}
+
+function resetCompteurFacture() {
+    const today    = new Date().toDateString();
+    const lastDay  = localStorage.getItem("df_demo_last_day");
+    if (lastDay !== today) {
+        compteurFacture = 1;
+        localStorage.setItem("df_demo_last_day", today);
+    } else {
+        const last = parseInt(localStorage.getItem("df_demo_last_num") || "0", 10);
+        compteurFacture = last + 1;
+    }
+}
+
+function addRow() {
+    const row = document.createElement("tr");
+    row.className = "border-b border-gray-200";
+    row.innerHTML = `
+        <td class="border-r-2 border-black p-0"><input type="text" class="w-full p-1 uppercase font-bold text-[11px] md:text-sm outline-none" placeholder="Article"></td>
+        <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center qte font-bold text-[11px] md:text-sm p-1 outline-none" value="1" min="1" oninput="calculer()"></td>
+        <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center pu font-bold text-[11px] md:text-sm p-1 outline-none" placeholder="0" min="0" oninput="calculer()"></td>
+        <td class="text-right p-1 font-black total-ligne">0</td>
+        <td class="no-print p-0 w-5"><button onclick="supprimerLigne(this)" class="text-red-500 font-black text-xs px-1 hover:bg-red-100 rounded">✕</button></td>`;
+    document.getElementById("lignes-facture").appendChild(row);
+}
+
+function supprimerLigne(btn) {
+    const tbody = document.getElementById("lignes-facture");
+    if (tbody.rows.length <= 1) { afficherToast("Impossible de supprimer la dernière ligne", "warning"); return; }
+    btn.closest("tr").remove();
+    calculer();
+}
+
+function calculer() {
+    let total = 0;
+    document.querySelectorAll("#lignes-facture tr").forEach(tr => {
+        const qte = parseFloat(tr.querySelector(".qte")?.value) || 0;
+        const pu  = parseFloat(tr.querySelector(".pu")?.value)  || 0;
+        const t   = qte * pu;
+        const el  = tr.querySelector(".total-ligne");
+        if (el) el.innerText = t.toLocaleString("fr-FR");
+        total += t;
+    });
+
+    if (total > 0) {
+        document.getElementById("grandTotal").innerText = Math.round(total).toLocaleString("fr-FR");
+        document.getElementById("lettres").innerHTML = `
+            <span class="text-[8px] uppercase">Arrêté la présente facture à la somme de :</span><br>
+            <span class="text-[10px] md:text-xs font-bold italic">${nombreEnLettres(Math.round(total))}</span>`;
+    } else {
+        document.getElementById("grandTotal").innerText = "0";
+    }
+}
+
+function parseTotal() {
+    return parseFloat(
+        document.getElementById("grandTotal").innerText
+            .replace(/[\u00a0\u202f\s]/g, "").replace(",", ".")
+    ) || 0;
+}
+
+function validerVente(avecPDF = false) {
+    const total = parseTotal();
+    if (!total || total <= 0) { afficherToast("La facture est vide", "error"); return; }
+    if (!caissierActif) { afficherToast("Aucun caissier connecté", "error"); return; }
+
+    const articles = [];
+    document.querySelectorAll("#lignes-facture tr").forEach(tr => {
+        const art = tr.querySelector("td:first-child input")?.value?.trim() || "—";
+        const qte = parseFloat(tr.querySelector(".qte")?.value) || 0;
+        const pu  = parseFloat(tr.querySelector(".pu")?.value)  || 0;
+        if (qte > 0 && pu > 0) articles.push({ article: art, qte, pu, total: qte * pu });
+    });
+
+    if (!articles.length) { afficherToast("Aucune ligne valide", "error"); return; }
+
+    const vente = {
+        id:          Date.now().toString(),
+        numero:      numeroFactureActuel,
+        date:        new Date().toISOString(),
+        caissier:    caissierActif.nom,
+        total,
+        articles,
+        statut:      "validee"
+    };
+
+    const ventes = JSON.parse(localStorage.getItem("df_demo_ventes") || "[]");
+    ventes.push(vente);
+    localStorage.setItem("df_demo_ventes", JSON.stringify(ventes));
+    localStorage.setItem("df_demo_last_num", compteurFacture - 1);
+
+    mettreAJourStats();
+    afficherToast(`✅ Facture ${numeroFactureActuel} validée !`, "success");
+    document.getElementById("printModal")?.remove();
+    afficherDialogueImpression(avecPDF);
+}
+
+function validerEtPDF() { validerVente(true); }
+
+function resetFacture() {
+    document.getElementById("lignes-facture").innerHTML = `
+        <tr class="border-b border-gray-200">
+            <td class="border-r-2 border-black p-0"><input type="text" class="w-full p-1 uppercase font-bold text-[11px] md:text-sm outline-none" placeholder="Article"></td>
+            <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center qte font-bold text-[11px] md:text-sm p-1 outline-none" value="1" min="1" oninput="calculer()"></td>
+            <td class="border-r-2 border-black p-0"><input type="number" class="w-full text-center pu font-bold text-[11px] md:text-sm p-1 outline-none" placeholder="0" min="0" oninput="calculer()"></td>
+            <td class="text-right p-1 font-black total-ligne">0</td>
+            <td class="no-print p-0 w-5"></td>
+        </tr>`;
+    document.getElementById("grandTotal").innerText = "0";
+    document.getElementById("lettres").innerHTML = "Arrêté la présente facture à la somme de...";
+    caissierActif = null;
+    document.getElementById("nomCaissier").innerText = "---";
+    document.getElementById("caisseContent").classList.add("pointer-events-none", "opacity-20");
+    document.getElementById("loginCaisseModal").classList.remove("hidden");
+    document.getElementById("pinInput").value = "";
+    initFacture();
+}
+
+// ═══════════════════════════════════════════════
+// IMPRESSION / PDF
+// ═══════════════════════════════════════════════
+function afficherDialogueImpression(ouvrirPDF = false) {
+    const modal = document.createElement("div");
+    modal.id = "printModal";
+    modal.innerHTML = `
+        <div class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl slide-up">
+                <h3 class="font-black text-center text-xl mb-4">🖨️ OPTIONS D'IMPRESSION</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="font-bold text-sm block mb-2">Format papier :</label>
+                        <select id="printFormat" class="w-full border-2 border-gray-300 p-3 rounded-xl">
+                            <option value="105x148">105 × 148 mm (A6)</option>
+                            <option value="80x80" selected>80 × 80 mm (Thermique)</option>
+                            <option value="58x58">58 × 58 mm (Mini)</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="telechargerPDF()" class="bg-purple-600 text-white p-4 rounded-xl font-black flex flex-col items-center hover:bg-purple-700">
+                            <span class="text-2xl">📥</span><span class="text-xs">TÉLÉCHARGER PDF</span>
+                        </button>
+                        <button onclick="imprimerFormat()" class="bg-green-600 text-white p-4 rounded-xl font-black flex flex-col items-center hover:bg-green-700">
+                            <span class="text-2xl">🖨️</span><span class="text-xs">IMPRIMER</span>
+                        </button>
+                    </div>
+                    <button onclick="fermerDialogueImpression()" class="w-full bg-gray-200 hover:bg-gray-300 p-3 rounded-xl font-bold transition-colors">FERMER SANS IMPRIMER</button>
+                </div>
+            </div>
+        </div>`;
+    document.body.appendChild(modal);
+    if (ouvrirPDF) setTimeout(() => telechargerPDF(), 300);
+}
+
+function fermerDialogueImpression() {
+    document.getElementById("printModal")?.remove();
+}
+
+function imprimerFormat() {
+    const format = document.getElementById("printFormat")?.value || "80x80";
+    const w = { "105x148": "105mm", "58x58": "58mm" }[format] || "80mm";
+    const style = document.createElement("style");
+    style.id = "print-temp";
+    style.textContent = `@media print { body > *:not(#facture-ticket){display:none!important} #facture-ticket{width:${w}!important;padding:3mm!important;margin:0 auto!important;border:none!important;box-shadow:none!important} #facture-ticket input{border:none!important;background:transparent!important} .no-print{display:none!important} }`;
+    document.head.appendChild(style);
+    window.print();
+    setTimeout(() => { document.getElementById("print-temp")?.remove(); fermerDialogueImpression(); }, 1000);
+}
+
+function telechargerPDF() {
+    const format = document.getElementById("printFormat")?.value || "80x80";
+    const src    = document.getElementById("facture-ticket");
+    const vals   = [];
+    src.querySelectorAll("input").forEach(i => vals.push(i.value || ""));
+    const clone  = src.cloneNode(true);
+    clone.querySelectorAll("input").forEach((inp, i) => {
+        const s = document.createElement("span");
+        s.className = inp.className; s.innerText = vals[i];
+        inp.parentNode.replaceChild(s, inp);
+    });
+    clone.querySelectorAll(".no-print, button").forEach(e => e.remove());
+    const w = { "105x148": "105mm", "58x58": "58mm" }[format] || "80mm";
+    const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Facture ${numeroFactureActuel}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Courier New',monospace;display:flex;justify-content:center;padding:4mm}#f{width:${w};font-size:10px}table{width:100%;border-collapse:collapse}td,th{border:1px solid black;padding:2px 3px;font-size:9px}.text-right{text-align:right}.text-center{text-align:center}.font-bold,.font-black{font-weight:bold}.uppercase{text-transform:uppercase}.italic{font-style:italic}.hidden{display:none!important}.flex{display:flex}.justify-between{justify-content:space-between}.items-center{align-items:center}.items-start{align-items:flex-start}.border-b-2{border-bottom:2px solid black}.border-t-2{border-top:2px solid black}.border-r-2{border-right:2px solid black}.border-2{border:2px solid black}.w-full{width:100%}.bg-gray-100{background:#f3f4f6}.p-1{padding:2px}.p-2{padding:4px}.mt-2{margin-top:4px}.mt-3{margin-top:6px}.mt-6{margin-top:12px}.my-2{margin:4px 0}.grid{display:grid}.grid-cols-3{grid-template-columns:repeat(3,1fr)}.tracking-tighter{letter-spacing:-0.05em}.w-24{width:5rem}.shrink-0{flex-shrink:0}.border-dotted{border-style:dotted}.text-gray-600{color:#4b5563}.text-gray-500{color:#6b7280}.leading-none{line-height:1}.rounded{border-radius:4px}.space-y-0\\.5>*+*{margin-top:2px}@media print{@page{size:${w} auto;margin:0}body{padding:0}}</style>
+</head><body><div id="f">${clone.innerHTML}</div><script>window.onload=()=>setTimeout(()=>window.print(),250)<\/script></body></html>`;
+    const blob = new Blob([html], { type: "text/html; charset=utf-8" });
+    const url  = URL.createObjectURL(blob);
+    const win  = window.open(url, "_blank", "width=450,height=700");
+    if (!win) { const a = document.createElement("a"); a.href = url; a.download = `FACTURE_${numeroFactureActuel}.html`; a.click(); }
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    fermerDialogueImpression();
+}
+
+// ═══════════════════════════════════════════════
+// PANEL PROPRIÉTAIRE
+// ═══════════════════════════════════════════════
+function ouvrirPanelProprietaire() {
+    document.getElementById("ownerPanel").classList.remove("hidden");
+    mettreAJourStats();
+    filtrerHistorique("jour");
+}
+
+function mettreAJourStats() {
+    const ventes = JSON.parse(localStorage.getItem("df_demo_ventes") || "[]");
+    const now    = new Date();
+    let jour = 0, mois = 0, an = 0;
+    ventes.forEach(v => {
+        if (v.statut === "annulee") return;
+        const d = new Date(v.date);
+        if (d.getFullYear() !== now.getFullYear()) return;
+        an += v.total;
+        if (d.getMonth() !== now.getMonth()) return;
+        mois += v.total;
+        if (d.toDateString() !== now.toDateString()) return;
+        jour += v.total;
+    });
+    const fmt = n => n.toLocaleString("fr-FR") + " F CFA";
+    ["valJour", "valMois", "valAn"].forEach((id, i) => {
+        const el = document.getElementById(id);
+        if (el) el.innerText = fmt([jour, mois, an][i]);
+    });
+}
+
+function filtrerHistorique(periode) {
+    ["filtreJour","filtreMois","filtreTout"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.className = btn.className.replace("bg-amber-700","bg-slate-700");
+    });
+    const actif = document.getElementById({ jour:"filtreJour", mois:"filtreMois", tout:"filtreTout" }[periode]);
+    if (actif) actif.className = actif.className.replace("bg-slate-700","bg-amber-700");
+
+    const ventes = JSON.parse(localStorage.getItem("df_demo_ventes") || "[]");
+    const now    = new Date();
+    const filtrees = ventes.filter(v => {
+        const d = new Date(v.date);
+        if (periode === "jour") return d.toDateString() === now.toDateString();
+        if (periode === "mois") return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        return true;
+    }).reverse();
+
+    const container = document.getElementById("historiqueVentes");
+    if (!filtrees.length) {
+        container.innerHTML = `<p class="text-slate-500 text-xs text-center py-4">Aucune vente sur cette période</p>`;
+        return;
+    }
+    container.innerHTML = filtrees.map(v => {
+        const d     = new Date(v.date);
+        const h     = `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+        const jour  = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}`;
+        return `<div class="bg-slate-800 rounded-lg p-2 flex justify-between items-center">
+            <div>
+                <span class="text-white font-bold text-xs">${v.numero}</span>
+                <span class="text-slate-400 text-[10px] md:text-xs ml-2">${jour} ${h}</span>
+                <span class="text-slate-500 text-[10px] md:text-xs ml-1">— ${v.caissier}</span>
+            </div>
+            <span class="text-green-400 font-black text-xs whitespace-nowrap">${v.total.toLocaleString("fr-FR")} F</span>
+        </div>`;
+    }).join("");
+}
+
+function exporterCSV() {
+    const ventes = JSON.parse(localStorage.getItem("df_demo_ventes") || "[]");
+    if (!ventes.length) { afficherToast("Aucune vente à exporter", "warning"); return; }
+    const lignes = [["Numéro","Date","Heure","Caissier","Montant (F CFA)"].join(";")];
+    ventes.forEach(v => {
+        const d = new Date(v.date);
+        lignes.push([v.numero,
+            `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`,
+            `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`,
+            v.caissier, v.total].join(";"));
+    });
+    const blob = new Blob(["\uFEFF" + lignes.join("\n")], { type: "text/csv; charset=utf-8" });
+    const a    = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `ventes_demo_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+    afficherToast(`✅ ${ventes.length} ventes exportées`, "success");
+}
+
+// ═══════════════════════════════════════════════
+// WHATSAPP
+// ═══════════════════════════════════════════════
+function partagerWhatsApp() {
+    const numero = document.getElementById("factureNumero")?.innerText || "";
+    const total  = document.getElementById("grandTotal")?.innerText || "0";
+    const msg    = `Bonjour ! Voici votre facture ${numero} d'un montant de ${total} F CFA.\nALIMENTATION SELF — +226 64 20 80 14\nMerci pour votre achat !`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+}
+
+// ═══════════════════════════════════════════════
+// DÉCONNEXION
+// ═══════════════════════════════════════════════
+function deconnexion() {
+    if (!confirm("Confirmer la déconnexion ?")) return;
+    resetFacture();
+}
+
+// ═══════════════════════════════════════════════
+// DATE
+// ═══════════════════════════════════════════════
+function mettreAJourDate() {
+    const d  = new Date();
+    const el = document.getElementById("date-display");
+    if (el) el.innerHTML = `
+        <span>${String(d.getDate()).padStart(2,"0")}</span>
+        <span>${String(d.getMonth()+1).padStart(2,"0")}</span>
+        <span>${d.getFullYear()}</span>`;
+}
+
+// ═══════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════
+function afficherToast(msg, type = "info") {
+    const colors = { success:"bg-green-600", error:"bg-red-600", warning:"bg-yellow-500", info:"bg-sky-600" };
+    const toast  = document.createElement("div");
+    toast.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] px-5 py-3 rounded-xl text-white font-bold text-sm shadow-2xl transition-all duration-300 max-w-xs text-center ${colors[type]||colors.info}`;
+    toast.innerText = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => { toast.style.opacity="0"; toast.style.transform="translateX(-50%) translateY(16px)"; setTimeout(()=>toast.remove(),300); }, 2800);
+}
+
+// ═══════════════════════════════════════════════
+// ACCÈS DEV
+// ═══════════════════════════════════════════════
+function accesDeveloppeur() {
+    devClicks++;
+    clearTimeout(devTimer);
+    devTimer = setTimeout(() => devClicks = 0, 2000);
+    if (devClicks === 5) {
+        devClicks = 0;
+        const pwd = prompt("🔐 Mot de passe développeur :");
+        if (pwd === "dev2024") {
+            afficherToast("✅ Mode développeur — voir la console", "info");
+            console.table(JSON.parse(localStorage.getItem("df_demo_ventes") || "[]"));
+            console.log("Caissier actif :", caissierActif);
+            console.log("Merchant DEMO :", DEMO.merchant);
+        } else if (pwd !== null) {
+            afficherToast("⛔ Accès refusé", "error");
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════
+// GÉNÉRATION VENTES DÉMO
+// ═══════════════════════════════════════════════
+function genererVentesDemo() {
+    const now    = new Date();
+    const noms   = ["JEAN","MARIE","JEAN","AMINATA"];
+    const prods  = [
+        ["SAVON LOCAL", 500], ["SUCRE 1KG", 750], ["RIZ 5KG", 2500],
+        ["HUILE 1L", 800], ["TOMATE BOITE", 350], ["SARDINE", 400], ["LAIT EN POUDRE", 1200]
+    ];
+    const ventes = [];
+
+    // 6 ventes aujourd'hui
+    for (let i = 0; i < 6; i++) {
+        const d = new Date(now); d.setHours(8 + i * 1.5);
+        const nb    = Math.floor(Math.random() * 3) + 1;
+        const items = Array.from({length: nb}, () => {
+            const [art, pu] = prods[Math.floor(Math.random() * prods.length)];
+            const qte = Math.floor(Math.random() * 5) + 1;
+            return { article: art, qte, pu, total: qte * pu };
+        });
+        ventes.push({ id: `demo-j${i}`, numero: `FAC-${String(i+1).padStart(6,"0")}`, date: d.toISOString(),
+            caissier: noms[i % noms.length], total: items.reduce((s,it)=>s+it.total,0), articles: items, statut: "validee" });
+    }
+
+    // 8 ventes ce mois (jours précédents)
+    for (let i = 1; i <= 8; i++) {
+        const d = new Date(now); d.setDate(now.getDate() - i); d.setHours(9 + (i % 4) * 2);
+        const pu  = prods[i % prods.length][1];
+        const qte = Math.floor(Math.random() * 10) + 2;
+        ventes.push({ id: `demo-m${i}`, numero: `FAC-${String(100+i).padStart(6,"0")}`, date: d.toISOString(),
+            caissier: noms[i % noms.length], total: pu * qte,
+            articles: [{ article: prods[i % prods.length][0], qte, pu, total: pu * qte }], statut: "validee" });
+    }
+
+    localStorage.setItem("df_demo_ventes", JSON.stringify(ventes));
+    compteurFacture = ventes.filter(v => new Date(v.date).toDateString() === now.toDateString()).length + 1;
+}
+
+// ═══════════════════════════════════════════════
+// NOMBRES EN LETTRES (F CFA)
+// ═══════════════════════════════════════════════
+function nombreEnLettres(n) {
+    if (!n || isNaN(n)) return "ZÉRO FRANC";
+    const u = ["","UN","DEUX","TROIS","QUATRE","CINQ","SIX","SEPT","HUIT","NEUF","DIX",
+               "ONZE","DOUZE","TREIZE","QUATORZE","QUINZE","SEIZE","DIX-SEPT","DIX-HUIT","DIX-NEUF"];
+    function c(n) {
+        if (n===0) return "";
+        if (n<20)  return u[n];
+        if (n<70)  return ["","","VINGT","TRENTE","QUARANTE","CINQUANTE","SOIXANTE"][Math.floor(n/10)]+(n%10?"-"+u[n%10]:"");
+        if (n<80)  return "SOIXANTE-"+u[(n%10)+10];
+        if (n<90)  return "QUATRE-VINGT"+(n%10?"-"+u[n%10]:"");
+        if (n<100) return "QUATRE-VINGT-"+u[(n%10)+10];
+        const cent=Math.floor(n/100), r=n%100;
+        return (cent===1?"CENT":u[cent]+" CENT"+(r===0?"S":""))+(r?" "+c(r):"");
+    }
+    function m(n) {
+        if (n<1000) return c(n);
+        if (n<1000000) { const k=Math.floor(n/1000),r=n%1000; return (k===1?"MILLE":c(k)+" MILLE")+(r?" "+c(r):""); }
+        const M=Math.floor(n/1000000),r=n%1000000; return (M===1?"UN MILLION":c(M)+" MILLIONS")+(r?" "+m(r):"");
+    }
+    return m(Math.floor(n)) + ` FRANC${n>1?"S":""} CFA`;
+}
+</script>
+
+</body>
+</html>
